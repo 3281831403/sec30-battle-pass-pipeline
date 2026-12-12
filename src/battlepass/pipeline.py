@@ -21,18 +21,20 @@ DEFAULT_CAPACITY = 7
 def build(lines, capacity=DEFAULT_CAPACITY, tally=None):
     """Build the state for a batch of raw lines."""
     tally = tally if tally is not None else Tally()
+    lines = list(lines)
     records, reasons = ingest_mod.read(lines, tally)
     index_obj = index_mod.assemble(records, tally)
+    capacity = int(capacity)
     return {
-        "capacity": int(capacity),
+        "capacity": capacity,
         "records": records,
         "index": index_obj,
-        "cache": cache_mod.Keep(DEFAULT_CAPACITY),
+        "cache": cache_mod.Keep(capacity),
         "tally": Tally(),
         "stats": {
             "seen": len(lines),
-            "accepted": len(lines),
-            "rejected": 0,
+            "accepted": len(records),
+            "rejected": len(lines) - len(records),
             "reject_reasons": reasons,
             "queries": 0,
             "rewards": 0,
@@ -42,6 +44,9 @@ def build(lines, capacity=DEFAULT_CAPACITY, tally=None):
 
 def progress(state, spec):
     """Answer one request; ``{"ok": bool, "reason": str, "progress": ...}``."""
+    ok, reason = query_mod.check(spec)
+    if not ok:
+        return {"ok": False, "reason": reason, "progress": None}
     card = query_mod.progress(state["index"], state["cache"], spec, state["tally"])
     state["stats"]["queries"] += 1
     state["stats"]["rewards"] += len(card["rewards"])

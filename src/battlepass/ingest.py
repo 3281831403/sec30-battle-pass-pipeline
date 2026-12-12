@@ -16,6 +16,7 @@ intake keeps the face value and the booster rule lives in one place.
 from __future__ import annotations
 
 import re
+import sys
 
 from . import SOURCES, Tally
 
@@ -30,7 +31,7 @@ _SEASON = re.compile(r"s-[0-9]{2}\Z")
 
 def credit(source, xp):
     """Experience actually credited for a row."""
-    return xp
+    return xp * 2 if source == "booster" else xp
 
 
 def read(lines, tally=None):
@@ -52,6 +53,8 @@ def read(lines, tally=None):
 
 def judge(line):
     """Read one line; ``(record, "")`` or ``(None, code)``."""
+    if not isinstance(line, str):
+        return None, "bad_fields"
     parts = line.strip().split("|")
     if len(parts) != 5:
         return None, "bad_fields"
@@ -68,14 +71,14 @@ def judge(line):
     if not xp_text.isdigit():
         return None, "bad_xp"
     xp = int(xp_text)
-    if not 0 <= xp <= 999:
+    if not XP_MIN <= xp <= XP_MAX:
         return None, "bad_xp"
     if source not in SOURCES:
         return None, "bad_source"
     return {
         "stamp": stamp,
-        "player": player,
-        "season": season,
+        "player": sys.intern(player),
+        "season": sys.intern(season),
         "xp": xp,
-        "source": source,
+        "source": sys.intern(source),
     }, ""

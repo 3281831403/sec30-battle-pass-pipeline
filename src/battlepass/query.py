@@ -11,18 +11,25 @@ so asking twice or asking in another order changes nothing.
 
 from __future__ import annotations
 
-import re
-
 from . import MAX_TIER, REWARD_TIERS, TIER_STEP, Tally
 from .ingest import _PLAYER, _SEASON
 
 FIELDS = ("season", "player")
+_WANTED = frozenset(FIELDS)
 
 
 def check(spec):
     """Return ``(ok, reason)`` for a request; never touches any state."""
     if not isinstance(spec, dict):
         return False, "bad_spec"
+    if frozenset(spec) != _WANTED:
+        return False, "bad_spec"
+    season = spec["season"]
+    player = spec["player"]
+    if not isinstance(season, str) or not _SEASON.match(season):
+        return False, "bad_season"
+    if not isinstance(player, str) or not _PLAYER.match(player):
+        return False, "bad_player"
     return True, ""
 
 
@@ -37,8 +44,8 @@ def progress(index, keep, spec, tally=None):
         return cached
     total, tier = index["totals"].get(key, (0, 0))
     tally.add(1)
-    next_at = (tier + 1) * TIER_STEP
-    rewards = [step for step in REWARD_TIERS if step < tier]
+    next_at = total if tier >= MAX_TIER else (tier + 1) * TIER_STEP
+    rewards = [step for step in REWARD_TIERS if step <= tier]
     card = {
         "season": season,
         "player": player,

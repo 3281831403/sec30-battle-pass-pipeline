@@ -20,15 +20,21 @@ class Keep:
     def get(self, key):
         if key in self._data:
             self.hits += 1
-            return self._data[key]
+            card = self._data.pop(key)
+            self._data[key] = card
+            return _copy(card)
         self.misses += 1
         return None
 
     def put(self, key, card):
-        if key not in self._data and len(self._data) > self.capacity:
+        if self.capacity <= 0:
+            return
+        if key in self._data:
+            del self._data[key]
+        elif len(self._data) >= self.capacity:
             oldest = next(iter(self._data))
             del self._data[oldest]
-        self._data[key] = card
+        self._data[key] = _copy(card)
 
     def stats(self):
         return {"hits": self.hits, "misses": self.misses, "size": len(self._data)}
@@ -38,4 +44,6 @@ class Keep:
 
 
 def _copy(card):
-    return card
+    result = dict(card)
+    result["rewards"] = list(card["rewards"])
+    return result
