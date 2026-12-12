@@ -19,7 +19,10 @@ throw-away tally.
 
 from __future__ import annotations
 
-__all__ = ["Tally", "SOURCES", "REWARD_TIERS", "TIER_STEP", "MAX_TIER", "__version__"]
+__all__ = [
+    "Tally", "SOURCES", "REWARD_TIERS", "TIER_STEP", "MAX_TIER", "__version__",
+    "tier_of", "next_threshold", "reward_steps", "progress_card",
+]
 
 __version__ = "7"
 
@@ -47,3 +50,40 @@ class Tally:
 
     def __repr__(self):  # pragma: no cover - debugging aid
         return "Tally(units=%d)" % self.units
+
+
+def tier_of(total):
+    """Tier a total reaches: one tier per ``TIER_STEP``, capped at the last."""
+    return min(MAX_TIER, int(total) // TIER_STEP)
+
+
+def next_threshold(total, tier=None):
+    """Experience at which the next tier begins.
+
+    At the season cap the tier never climbs again, so the card reports the
+    current total as the standing threshold instead of a tier beyond the end.
+    """
+    if tier is None:
+        tier = tier_of(total)
+    if tier >= MAX_TIER:
+        return int(total)
+    return (tier + 1) * TIER_STEP
+
+
+def reward_steps(tier):
+    """Reward tiers unlocked once the climb has reached ``tier``."""
+    return [step for step in REWARD_TIERS if step <= tier]
+
+
+def progress_card(season, player, total):
+    """Assemble the frozen progress card for a folded total."""
+    total = int(total)
+    tier = tier_of(total)
+    return {
+        "season": season,
+        "player": player,
+        "xp": total,
+        "tier": tier,
+        "next": next_threshold(total, tier),
+        "rewards": reward_steps(tier),
+    }

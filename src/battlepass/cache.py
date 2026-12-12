@@ -1,11 +1,15 @@
 """Bounded store for handed out progress cards.
 
-Keys are the pair a caller asks with.  A stored card is never handed out by
-reference: the store keeps its own copy, including the reward list, and every
-read returns a fresh one.  A capacity of zero keeps nothing.
+Keys are the pair a caller asks with.  The store keeps its own copy of every
+card (including the reward list) and every read returns a fresh copy, so a
+caller mutating a card it was handed can never reach the shelf or a later
+answer.  Entries are evicted least-recently-used when the resident cap is
+full; a capacity of zero keeps nothing.
 """
 
 from __future__ import annotations
+
+import copy
 
 
 class Keep:
@@ -20,15 +24,22 @@ class Keep:
     def get(self, key):
         if key in self._data:
             self.hits += 1
-            return self._data[key]
+            card = self._data.pop(key)
+            self._data[key] = card  # reinsert as the most recently used
+            return _copy(card)
         self.misses += 1
         return None
 
     def put(self, key, card):
-        if key not in self._data and len(self._data) > self.capacity:
+        if self.capacity <= 0:
+            return
+        stored = _copy(card)
+        if key in self._data:
+            self._data.pop(key)
+        elif len(self._data) >= self.capacity:
             oldest = next(iter(self._data))
             del self._data[oldest]
-        self._data[key] = card
+        self._data[key] = stored
 
     def stats(self):
         return {"hits": self.hits, "misses": self.misses, "size": len(self._data)}
@@ -38,4 +49,15 @@ class Keep:
 
 
 def _copy(card):
-    return card
+    """Return a deep-enough independent copy of a card.
+
+    Cards contain only strings, ints and a list of ints, so a shallow dict
+    copy plus a copied reward list fully isolates the caller from the shelf.
+    """
+    result = dict(card)
+    rewards = card.get("rewards")
+    if isinstance(rewards, list):
+        result["rewards"] = list(rewards)
+    else:
+        result["rewards"] = copy.deepcopy(rewards)
+    return result
